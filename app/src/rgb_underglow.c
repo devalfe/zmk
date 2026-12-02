@@ -431,6 +431,16 @@ static void zmk_rgb_underglow_effect_heatmap(void) {
 
 // LAYER: static per-layer color map (base + hot keys), recolored on layer change.
 // Repaints every tick so entering the effect and RGB_BRI/RGB_SAT show immediately.
+static uint8_t flash[STRIP_NUM_PIXELS];
+
+static struct led_rgb layer_flash_blend(struct led_rgb base, uint8_t f) {
+    struct led_rgb out;
+    out.r = (uint8_t)(base.r + ((uint16_t)(255 - base.r) * f) / 255);
+    out.g = (uint8_t)(base.g + ((uint16_t)(255 - base.g) * f) / 255);
+    out.b = (uint8_t)(base.b + ((uint16_t)(255 - base.b) * f) / 255);
+    return out;
+}
+
 static bool layer_pos_is_hot(const struct zmk_underglow_layer_colors *colors, uint8_t pos) {
     for (size_t k = 0; k < ARRAY_SIZE(colors->hot_keys); k++) {
         if (colors->hot_keys[k] == 0xFF) {
@@ -487,6 +497,13 @@ static void zmk_rgb_underglow_effect_layer(void) {
             }
         }
     }
+
+    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        if (flash[i] > 0) {
+            pixels[i] = layer_flash_blend(pixels[i], flash[i]);
+            flash[i] = (flash[i] > 42) ? (uint8_t)(flash[i] - 42) : 0;
+        }
+    }
 #else
     for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
         pixels[i] = (struct led_rgb){0, 0, 0};
@@ -521,6 +538,11 @@ static int zmk_rgb_perkey_listener(const zmk_event_t *eh) {
             }
         }
     }
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+    else if (state.current_effect == UNDERGLOW_EFFECT_LAYER) {
+        flash[led] = 255;
+    }
+#endif
 
     return 0;
 }

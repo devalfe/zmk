@@ -33,9 +33,12 @@ static const uint8_t layer_ids[] = {DT_FOREACH_CHILD_STATUS_OKAY(DT_DRV_INST(0),
             },                                                                                     \
         .hot =                                                                                     \
             {                                                                                      \
-                .h = COND_CODE_1(DT_NODE_HAS_PROP(node, hot), DT_PROP_BY_IDX(node, hot, 0), 0),    \
-                .s = COND_CODE_1(DT_NODE_HAS_PROP(node, hot), DT_PROP_BY_IDX(node, hot, 1), 0),    \
-                .b = COND_CODE_1(DT_NODE_HAS_PROP(node, hot), DT_PROP_BY_IDX(node, hot, 2), 0),    \
+                .h = COND_CODE_1(DT_NODE_HAS_PROP(node, hot), (DT_PROP_BY_IDX(node, hot, 0)),      \
+                                 (0)),                                                             \
+                .s = COND_CODE_1(DT_NODE_HAS_PROP(node, hot), (DT_PROP_BY_IDX(node, hot, 1)),      \
+                                 (0)),                                                             \
+                .b = COND_CODE_1(DT_NODE_HAS_PROP(node, hot), (DT_PROP_BY_IDX(node, hot, 2)),      \
+                                 (0)),                                                             \
             },                                                                                     \
         .hot_keys = {ZMK_HOT_KEYS(node)},                                                          \
     },

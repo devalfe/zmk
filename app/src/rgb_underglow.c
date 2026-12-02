@@ -19,6 +19,14 @@
 
 #include <zmk/rgb_underglow.h>
 
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+#include <zmk/rgb_underglow_layer.h>
+#include <zmk/keymap.h>
+#if IS_ENABLED(CONFIG_ZMK_SPLIT) && !IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+#include <zmk/split/peripheral_layers.h>
+#endif
+#endif
+
 #include <zmk/activity.h>
 #include <zmk/usb.h>
 #include <zmk/event_manager.h>
@@ -57,6 +65,9 @@ enum rgb_underglow_effect {
     UNDERGLOW_EFFECT_STARLIGHT,
     UNDERGLOW_EFFECT_SPLASH,
     UNDERGLOW_EFFECT_HEATMAP,
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+    UNDERGLOW_EFFECT_LAYER,
+#endif
     UNDERGLOW_EFFECT_NUMBER // Used to track number of underglow effects
 };
 
@@ -416,6 +427,75 @@ static void zmk_rgb_underglow_effect_heatmap(void) {
     state.animation_step = state.animation_step % (HUE_MAX * 2);
 }
 
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+
+// LAYER: static per-layer color map (base + hot keys), recolored on layer change.
+// Repaints every tick so entering the effect and RGB_BRI/RGB_SAT show immediately.
+static bool layer_pos_is_hot(const struct zmk_underglow_layer_colors *colors, uint8_t pos) {
+    for (size_t k = 0; k < ARRAY_SIZE(colors->hot_keys); k++) {
+        if (colors->hot_keys[k] == 0xFF) {
+            break;
+        }
+        if (colors->hot_keys[k] == pos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static struct led_rgb layer_hsb_to_rgb(struct zmk_led_hsb c) {
+    struct zmk_led_hsb hsb = {
+        .h = c.h,
+        .s = (uint8_t)(((uint16_t)c.s * state.color.s) / 100),
+        .b = (uint8_t)(((uint16_t)c.b * state.color.b) / 100),
+    };
+    return hsb_to_rgb(hsb_scale_min_max(hsb));
+}
+
+static void zmk_rgb_underglow_effect_layer(void) {
+#if defined(DT_N_NODELABEL_underglow_led_coords)
+#if IS_ENABLED(CONFIG_ZMK_SPLIT) && !IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
+    uint8_t layer = peripheral_highest_layer_active();
+#else
+    uint8_t layer = zmk_keymap_highest_layer_active();
+#endif
+
+    const struct zmk_underglow_layer_colors *colors = rgb_underglow_layer_get(layer);
+    if (colors == NULL) {
+        colors = rgb_underglow_layer_get(0);
+    }
+
+    struct led_rgb off = {0, 0, 0};
+    struct led_rgb base_rgb = off;
+    if (colors != NULL) {
+        base_rgb = layer_hsb_to_rgb(colors->base);
+    }
+
+    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        pixels[i] = base_rgb;
+    }
+
+    if (colors != NULL) {
+        struct led_rgb hot_rgb = layer_hsb_to_rgb(colors->hot);
+        for (int p = 0; p < ARRAY_SIZE(led_of_pos); p++) {
+            uint8_t led = led_of_pos[p];
+            if (led >= STRIP_NUM_PIXELS) {
+                continue;
+            }
+            if (layer_pos_is_hot(colors, (uint8_t)p)) {
+                pixels[led] = hot_rgb;
+            }
+        }
+    }
+#else
+    for (int i = 0; i < STRIP_NUM_PIXELS; i++) {
+        pixels[i] = (struct led_rgb){0, 0, 0};
+    }
+#endif
+}
+
+#endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+
 #if defined(DT_N_NODELABEL_underglow_led_coords)
 static int zmk_rgb_perkey_listener(const zmk_event_t *eh) {
     const struct zmk_position_state_changed *ev = as_zmk_position_state_changed(eh);
@@ -496,6 +576,11 @@ static void zmk_rgb_underglow_tick(struct k_work *work) {
     case UNDERGLOW_EFFECT_HEATMAP:
         zmk_rgb_underglow_effect_heatmap();
         break;
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+    case UNDERGLOW_EFFECT_LAYER:
+        zmk_rgb_underglow_effect_layer();
+        break;
+#endif
     }
 
     int err = led_strip_update_rgb(led_strip, pixels, STRIP_NUM_PIXELS);

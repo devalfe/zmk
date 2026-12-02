@@ -1,0 +1,27 @@
+# Copyright (c) 2025 The ZMK Contributors
+# SPDX-License-Identifier: MIT
+
+description: Per-layer RGB underglow color map (base + hot keys)
+
+compatible: "zmk,underglow-layers"
+
+child-binding:
+  description: One layer's color scheme
+
+  properties:
+    layer-id:
+      type: int
+      required: true
+      description: Keymap layer id this scheme applies to
+    base:
+      type: array
+      required: true
+      description: HSB base color for the whole board (h, s, b)
+    hot:
+      type: array
+      required: false
+      description: HSB color for the highlighted keys (h, s, b)
+    hot-keys:
+      type: array
+      required: false
+      description: Key positions highlighted in the hot color

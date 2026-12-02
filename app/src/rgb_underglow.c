@@ -295,8 +295,31 @@ static void zmk_rgb_underglow_effect_rain(void) {
         // 2. Probabilidad de cambio (h % 30 == 0 significa 1 posibilidad entre 30 por frame)
         // Si quieres que cambien más rápido, baja el 30 a 15. Si lo quieres más lento, súbelo a 60.
         if (rain_roll == 1 || (h % 30 == 0)) {
-            // 3. Asignamos el nuevo tono (Hue)
-            rain_hue[i] = (uint16_t)(zmk_rgb_hash(h) % 360);
+            // 3. Asignamos el nuevo tono (Hue), eligiendo el mas alejado del resto
+            //    para que dos teclas no caigan casi en el mismo color (manchas).
+            uint16_t best = (uint16_t)(zmk_rgb_hash(h) % 360);
+            uint16_t best_gap = 0;
+            for (int tries = 0; tries < 12; tries++) {
+                uint16_t cand = (uint16_t)(zmk_rgb_hash(h + tries * 7919u) % 360);
+                uint16_t gap = 360;
+                for (int j = 0; j < STRIP_NUM_PIXELS; j++) {
+                    if (j == i) {
+                        continue;
+                    }
+                    int d = abs((int)cand - (int)rain_hue[j]);
+                    if (d > 180) {
+                        d = 360 - d;
+                    }
+                    if (d < gap) {
+                        gap = (uint16_t)d;
+                    }
+                }
+                if (gap > best_gap) {
+                    best_gap = gap;
+                    best = cand;
+                }
+            }
+            rain_hue[i] = best;
         }
 
         struct zmk_led_hsb hsb = state.color;

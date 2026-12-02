@@ -34,6 +34,11 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/hid_indicators_types.h>
 #include <zmk/physical_layouts.h>
 
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+#include <zmk/split/central.h>
+#include <zmk/keymap.h>
+#endif
+
 static int start_scanning(void);
 
 #define POSITION_STATE_DATA_LEN 16
@@ -541,6 +546,17 @@ static void update_peripherals_selected_physical_layout(struct k_work *_work) {
 K_WORK_DEFINE(update_peripherals_selected_layouts_work,
               update_peripherals_selected_physical_layout);
 
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+
+static void update_peripherals_active_layer(struct k_work *_work) {
+    zmk_split_central_update_active_layer(
+        zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active()));
+}
+
+K_WORK_DEFINE(update_peripherals_active_layer_work, update_peripherals_active_layer);
+
+#endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+
 static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
                                                  const struct bt_gatt_attr *attr,
                                                  struct bt_gatt_discover_params *params) {
@@ -631,6 +647,9 @@ static uint8_t split_central_chrc_discovery_func(struct bt_conn *conn,
                                 BT_UUID_DECLARE_128(ZMK_SPLIT_BT_UPDATE_ACTIVE_LAYER_UUID))) {
             LOG_DBG("Found update active layer handle");
             slot->update_active_layer = bt_gatt_attr_value_handle(attr);
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+            k_work_submit(&update_peripherals_active_layer_work);
+#endif
 #endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
         } else if (!bt_uuid_cmp(((struct bt_gatt_chrc *)attr->user_data)->uuid,
@@ -1020,6 +1039,9 @@ static void split_central_security_changed(struct bt_conn *conn, bt_security_t l
     }
 
     k_work_submit(&update_peripherals_selected_layouts_work);
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+    k_work_submit(&update_peripherals_active_layer_work);
+#endif
 }
 
 static struct bt_conn_cb conn_callbacks = {

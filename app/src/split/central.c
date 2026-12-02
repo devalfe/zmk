@@ -162,10 +162,10 @@ int zmk_split_central_update_active_layer(uint8_t layer) {
 
     uint8_t source_ids[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT];
 
-    int ret = active_transport->api->get_available_source_ids(source_ids);
+    int count = active_transport->api->get_available_source_ids(source_ids);
 
-    if (ret < 0) {
-        return ret;
+    if (count < 0) {
+        return count;
     }
 
     struct zmk_split_transport_central_command command =
@@ -180,8 +180,8 @@ int zmk_split_central_update_active_layer(uint8_t layer) {
                 },
         };
 
-    for (size_t i = 0; i < ret; i++) {
-        ret = active_transport->api->send_command(source_ids[i], command);
+    for (size_t i = 0; i < count; i++) {
+        int ret = active_transport->api->send_command(source_ids[i], command);
         if (ret < 0) {
             return ret;
         }
@@ -195,7 +195,8 @@ static int split_central_layer_state_changed_listener(const zmk_event_t *eh) {
         return ZMK_EV_EVENT_BUBBLE;
     }
 
-    zmk_split_central_update_active_layer(zmk_keymap_highest_layer_active());
+    zmk_split_central_update_active_layer(
+        zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active()));
 
     return ZMK_EV_EVENT_BUBBLE;
 }

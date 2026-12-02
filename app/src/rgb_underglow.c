@@ -457,7 +457,7 @@ static void zmk_rgb_underglow_effect_layer(void) {
 #if IS_ENABLED(CONFIG_ZMK_SPLIT) && !IS_ENABLED(CONFIG_ZMK_SPLIT_ROLE_CENTRAL)
     uint8_t layer = peripheral_highest_layer_active();
 #else
-    uint8_t layer = zmk_keymap_highest_layer_active();
+    uint8_t layer = zmk_keymap_layer_index_to_id(zmk_keymap_highest_layer_active());
 #endif
 
     const struct zmk_underglow_layer_colors *colors = rgb_underglow_layer_get(layer);

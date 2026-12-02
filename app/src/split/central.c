@@ -18,6 +18,8 @@
 #include <zmk/events/battery_state_changed.h>
 #include <zmk/events/position_state_changed.h>
 #include <zmk/events/sensor_event.h>
+#include <zmk/events/layer_state_changed.h>
+#include <zmk/keymap.h>
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
@@ -149,6 +151,59 @@ int zmk_split_central_update_hid_indicator(zmk_hid_indicators_t indicators) {
 }
 
 #endif // IS_ENABLED(CONFIG_ZMK_SPLIT_PERIPHERAL_HID_INDICATORS)
+
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+
+int zmk_split_central_update_active_layer(uint8_t layer) {
+    if (!active_transport || !active_transport->api ||
+        !active_transport->api->get_available_source_ids || !active_transport->api->send_command) {
+        return -ENODEV;
+    }
+
+    uint8_t source_ids[ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT];
+
+    int ret = active_transport->api->get_available_source_ids(source_ids);
+
+    if (ret < 0) {
+        return ret;
+    }
+
+    struct zmk_split_transport_central_command command =
+        (struct zmk_split_transport_central_command){
+            .type = ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_SET_ACTIVE_LAYER,
+            .data =
+                {
+                    .set_active_layer =
+                        {
+                            .layer = layer,
+                        },
+                },
+        };
+
+    for (size_t i = 0; i < ret; i++) {
+        ret = active_transport->api->send_command(source_ids[i], command);
+        if (ret < 0) {
+            return ret;
+        }
+    }
+
+    return 0;
+}
+
+static int split_central_layer_state_changed_listener(const zmk_event_t *eh) {
+    if (as_zmk_layer_state_changed(eh) == NULL) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
+    zmk_split_central_update_active_layer(zmk_keymap_highest_layer_active());
+
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+ZMK_LISTENER(split_central_layer, split_central_layer_state_changed_listener);
+ZMK_SUBSCRIPTION(split_central_layer, zmk_layer_state_changed);
+
+#endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
 

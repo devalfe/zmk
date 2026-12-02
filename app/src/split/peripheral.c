@@ -17,6 +17,10 @@
 #include <zmk/events/sensor_event.h>
 #include <zmk/events/battery_state_changed.h>
 
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+#include <zmk/split/peripheral_layers.h>
+#endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+
 #include <zephyr/init.h>
 #include <zephyr/logging/log.h>
 
@@ -51,6 +55,11 @@ int zmk_split_transport_peripheral_command_handler(
             LOG_ERR("Failed to invoke behavior %s: %d", binding.behavior_dev, err);
         }
     }
+#if IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
+    case ZMK_SPLIT_TRANSPORT_CENTRAL_CMD_TYPE_SET_ACTIVE_LAYER:
+        peripheral_layers_set(cmd.data.set_active_layer.layer);
+        break;
+#endif // IS_ENABLED(CONFIG_ZMK_RGB_UNDERGLOW_LAYER)
     default:
         LOG_WRN("Unhandled command type %d", cmd.type);
         return -ENOTSUP;
